@@ -50,6 +50,14 @@ The `Start.bat` script will start the McManager server and show live console out
 
 ---
 
+## Network security
+
+McManager binds to `127.0.0.1` by default. This keeps the management UI and API off the
+network. Set `HOST=0.0.0.0` only on a trusted network and protect the host with a firewall
+or authenticated reverse proxy.
+
+The browser API and Socket.IO server only accept same-origin or localhost requests by default.
+
 ## Standalone Installer (Easy Distribution)
 
 Want to install on another computer without cloning first?

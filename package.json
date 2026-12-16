@@ -17,8 +17,8 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "adm-zip": "^0.5.16",
-    "archiver": "^7.0.1",
+    "adm-zip": "^0.6.1",
+    "archiver": "^8.0.0",
     "axios": "^1.6.0",
     "child_process": "^1.0.2",
     "cors": "^2.8.5",

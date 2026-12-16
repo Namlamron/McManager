@@ -18,17 +18,29 @@ const discordWebhook = require('./discord-webhook');
 
 const app = express();
 const server = http.createServer(app);
+const HOST = process.env.HOST || '127.0.0.1';
+const PORT = process.env.PORT || 3000;
+
+const allowedSocketOrigins = new Set([
+  `http://localhost:${PORT}`,
+  `http://127.0.0.1:${PORT}`
+]);
+
 const io = new Server(server, {
   cors: {
-    origin: "*",
+    origin: (origin, callback) => {
+      callback(null, !origin || allowedSocketOrigins.has(origin));
+    },
     methods: ["GET", "POST"]
   }
 });
 
-const PORT = process.env.PORT || 3000;
-
 // Middleware
-app.use(cors());
+app.use(cors({
+  origin: (origin, callback) => {
+    callback(null, !origin || allowedSocketOrigins.has(origin));
+  }
+}));
 app.use(express.json());
 app.use(express.static('public'));
 
@@ -80,16 +92,19 @@ const upload = multer({
 
 // Security: Validate path to prevent directory traversal
 function validatePath(serverName, relativePath = '') {
-  const serverDir = path.join(SERVERS_DIR, serverName);
-  const fullPath = path.join(serverDir, relativePath);
-  const normalizedPath = path.normalize(fullPath);
+  if (!serverName || path.basename(serverName) !== serverName) {
+    throw new Error('Invalid server name');
+  }
+
+  const serverDir = path.resolve(SERVERS_DIR, serverName);
+  const fullPath = path.resolve(serverDir, relativePath);
 
   // Ensure the path is within the server directory
-  if (!normalizedPath.startsWith(serverDir)) {
+  if (fullPath !== serverDir && !fullPath.startsWith(serverDir + path.sep)) {
     throw new Error('Invalid path: Access denied');
   }
 
-  return normalizedPath;
+  return fullPath;
 }
 
 // API Routes
@@ -1415,7 +1430,7 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 // Start server
-server.listen(PORT, async () => {
+server.listen(PORT, HOST, async () => {
   // Get Local IP
   const interfaces = os.networkInterfaces();
   let localIp = 'localhost';
@@ -1430,17 +1445,11 @@ server.listen(PORT, async () => {
     if (localIp !== 'localhost') break;
   }
 
-  // Get Public IP
-  let publicIp = 'Unknown';
-  try {
-    const response = await axios.get('https://api.ipify.org?format=json');
-    publicIp = response.data.ip;
-  } catch (err) {
-    console.warn('Could not fetch public IP:', err.message);
-  }
-
   console.log(`\n🚀 Minecraft Server Manager running on port ${PORT}`);
   console.log(`📡 Access the UI at: http://localhost:${PORT}`);
-  console.log(`📡 Same network UI at: http://${localIp}:${PORT}`);
-  console.log(`🌐 Remote access: http://${publicIp}:${PORT}\n`);
+  if (HOST === '127.0.0.1' || HOST === 'localhost') {
+    console.log('🔒 Local-only binding enabled. Set HOST=0.0.0.0 only on a trusted network.\n');
+  } else {
+    console.log(`📡 Network UI at: http://${localIp}:${PORT}\n`);
+  }
 });
